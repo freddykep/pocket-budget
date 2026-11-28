@@ -467,3 +467,24 @@ test('Spiegel: jeder aktuelle Eintrag liegt mit Server-Schluessel in der DB, Loe
   assert.equal((await mine()).filter((e) => e.id).length, 1, 'geloeschter Eintrag nicht mehr im Spiegel');
   assert.ok(!JSON.stringify(await store.list('mirror')).includes('Spiegel'), 'kein Klartext in der DB');
 });
+
+test('Admin: nur Konten aus der Liste (Mail oder Anmeldename), Snapshot zeigt Spiegel und Archiv in Klarschrift', async () => {
+  const { isAdmin, adminSnapshot } = await import('../lib/admin.js');
+  const list = ['chef@example.org'];
+  assert.equal(isAdmin({ mail: 'Chef@Example.org' }, list), true, 'ohne Gross-/Kleinschreibung');
+  assert.equal(isAdmin({ mail: null, userPrincipalName: 'chef@example.org' }, list), true);
+  assert.equal(isAdmin({ mail: 'andere@example.org' }, list), false);
+  assert.equal(isAdmin({ mail: 'chef@example.org' }, []), false, 'ohne Liste niemand');
+  assert.equal(isAdmin(undefined, list), false);
+
+  const u = newUser();
+  await add(u, { id: 'adm-0001-aaaa', ausgabe: 'Admin Sicht', ort: 'Ort', betrag: 9 });
+  const snap = await adminSnapshot();
+  const mine = snap.live.find((e) => e.vault === u.id.slice(0, 8) && e.ausgabe === 'Admin Sicht');
+  assert.ok(mine && mine.betrag === -9 && mine.inExcel === false);
+  const [e] = await listEntries(u);
+  await deleteEntry(u, { id: e.id, expectedHash: e.hash });
+  const after = await adminSnapshot();
+  assert.ok(!after.live.some((x) => x.ausgabe === 'Admin Sicht'));
+  assert.ok(after.archive.some((x) => x.ausgabe === 'Admin Sicht' && x.reason === 'geloescht'));
+});
