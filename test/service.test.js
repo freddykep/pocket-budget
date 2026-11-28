@@ -443,3 +443,27 @@ test('Archiv: Leeren und Loeschen archivieren (Server-Schluessel), nichts geht v
   assert.ok(!JSON.stringify(await store.list('archive')).includes('Archiv A'), 'im Klartext steht nichts in der DB');
   void a;
 });
+
+test('Spiegel: jeder aktuelle Eintrag liegt mit Server-Schluessel in der DB, Loeschen entfernt ihn, Antworten bleiben gleich', async () => {
+  const u = newUser();
+  await add(u, { id: 'mir-0001-aaaa', ausgabe: 'Spiegel A', ort: 'dm', betrag: 3 });
+  await add(u, { id: 'mir-0002-bbbb', ausgabe: 'Spiegel B', betrag: 4 });
+  const mine = async () => (await store.list('mirror')).filter((r) => r.key.startsWith(`${u.id}:`)).map((r) => JSON.parse(decrypt(r.value.d)));
+  assert.deepEqual((await mine()).map((e) => e.ausgabe).sort(), ['Spiegel A', 'Spiegel B']);
+
+  const [a] = await listEntries(u);
+  await updateEntry(u, { id: a.id, expectedHash: a.hash, values: { ausgabe: 'Spiegel A2', ort: 'dm', betrag: 3 } });
+  assert.ok((await mine()).some((e) => e.ausgabe === 'Spiegel A2'), 'Aenderung im Spiegel');
+
+  const st = await readState(u);
+  assert.deepEqual(Object.keys(st).sort(), ['favorites', 'lastTransfer', 'listHash', 'missingIds', 'pending', 'rows', 'summary'], 'Antwort der App unveraendert');
+  assert.equal((await readFavorites(u)).items.length, 0);
+
+  await saveFavorites(u, { favorites: [{ ausgabe: 'Fav', ort: '', betrag: '' }], expectedHash: (await readFavorites(u)).hash });
+  assert.ok((await mine()).some((e) => e.favorites?.[0]?.ausgabe === 'Fav'), 'Favoriten im Spiegel');
+
+  const [b] = await listEntries(u);
+  await deleteEntry(u, { id: b.id, expectedHash: b.hash });
+  assert.equal((await mine()).filter((e) => e.id).length, 1, 'geloeschter Eintrag nicht mehr im Spiegel');
+  assert.ok(!JSON.stringify(await store.list('mirror')).includes('Spiegel'), 'kein Klartext in der DB');
+});
