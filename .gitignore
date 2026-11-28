@@ -6,3 +6,6 @@ node_modules/
 .vercel/
 *.log
 testdata/
+
+.vercel
+.env*

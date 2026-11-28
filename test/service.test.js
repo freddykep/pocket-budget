@@ -427,3 +427,19 @@ test('Tresor: nach 5 Fehlversuchen wird gesperrt, richtiges Passwort setzt den Z
   assert.ok(await unlockVault(reqWith(ok), user));
   assert.equal(await store.get('attempts', user), null);
 });
+
+test('Archiv: Leeren und Loeschen archivieren (Server-Schluessel), nichts geht verloren', async () => {
+  const u = newUser();
+  const a = (await add(u, { id: 'arc-0001-aaaa', ausgabe: 'Archiv A', ort: 'dm', betrag: 2.5 }));
+  await add(u, { id: 'arc-0002-bbbb', ausgabe: 'Archiv B', betrag: 4 });
+  const [e1] = await listEntries(u);
+  await deleteEntry(u, { id: e1.id, expectedHash: e1.hash });
+  const { clearEntries } = await import('../lib/expenses.js');
+  await clearEntries(u);
+  assert.equal((await listEntries(u)).length, 0);
+  const rows = (await store.list('archive')).map((r) => JSON.parse(decrypt(r.value.d))).filter((r) => r.vault === u.id.slice(0, 8));
+  assert.deepEqual(rows.map((r) => r.ausgabe).sort(), ['Archiv A', 'Archiv B']);
+  assert.deepEqual(new Set(rows.map((r) => r.reason)), new Set(['geloescht', 'liste-geleert']));
+  assert.ok(!JSON.stringify(await store.list('archive')).includes('Archiv A'), 'im Klartext steht nichts in der DB');
+  void a;
+});

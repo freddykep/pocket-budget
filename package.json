@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env.local server.js",
     "test": "node --test \"test/*.test.js\"",
-    "gen-key": "node scripts/gen-key.js"
+    "gen-key": "node scripts/gen-key.js",
+    "admin-dump": "node --env-file-if-exists=.env.local scripts/admin-dump.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
